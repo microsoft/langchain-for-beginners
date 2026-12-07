@@ -541,33 +541,22 @@ When you run this example with `python 02-chat-models/code/03_parameters.py`, th
 
 ## 🔌 Provider-Agnostic Initialization
 
-LangChain provides `init_chat_model()` for provider-agnostic initialization. Think of it like universal power adapters - instead of different chargers for each device (Microsoft Foundry, OpenAI, Anthropic, Google), you have one adapter that works with all of them.
+LangChain's `init_chat_model()` selects a provider from the model prefix. Each provider has its own connection settings. Once initialized, the models share the same `invoke()` interface.
 
 ### Why Use init_chat_model()?
 
-- 🔄 **Easy Provider Switching**: Change providers by updating a single string
+- 🔄 **Provider selection**: Use the provider's model prefix, integration package and credentials
 - 🏗️ **Framework Building**: Create libraries that support many providers
-- 🎯 **Unified Interface**: Same code pattern works across all providers
-- ✅ **Microsoft Foundry Support**: Works with Microsoft Foundry and GitHub Models via `langchain-azure-ai`
+- 🎯 **Unified Interface**: Call `model.invoke()` after configuring either provider
+- ✅ **Microsoft Foundry Support**: Use your Foundry deployment via `langchain-azure-ai`
 
 ### Setting Up LangChain Azure AI
 
-For Azure AI Foundry and GitHub Models, use the `langchain-azure-ai` package. This package has already been installed in your dev environment with the requirements.txt file but this is the command you would run to install it seperately:
+The course requirements include `langchain-azure-ai`. For this example, use the Microsoft Foundry settings (Option 2) from the repository's [`.env.example`](../.env.example).
 
-```bash
-pip install langchain-azure-ai
-```
-
-**Endpoint Format**:
-
-The `\models` endpoint is required when using LangChain Azure AI. 
-
-| Provider | Endpoint Format | Example |
-|----------|-----------------|---------|
-| GitHub Models | Works as-is | `https://models.inference.ai.azure.com` |
-| Microsoft Foundry | Use `/models` endpoint | `https://your-resource.openai.azure.com/models` |
-
-> **⚠️ Note**: LangChain Azure AI expects the `/models` endpoint format, not `/openai/v1`. The example code automatically converts `/openai/v1` endpoints to `/models` format if needed.
+- `AI_ENDPOINT` is your resource's OpenAI v1 endpoint, for example `https://your-resource.openai.azure.com/openai/v1`.
+- `AI_API_KEY` is the API key for that resource.
+- `AI_MODEL` is the name of your model deployment.
 
 ### Example 4: Provider-Agnostic Initialization
 
@@ -576,14 +565,22 @@ This example shows how to use `init_chat_model()` with Azure AI for a clean, pro
 **Key code you'll work with:**
 
 ```python
+import os
+from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 
-# Set environment variables for Azure AI
-os.environ["AZURE_AI_ENDPOINT"] = os.getenv("AI_ENDPOINT")
-os.environ["AZURE_AI_CREDENTIAL"] = os.getenv("AI_API_KEY")
+load_dotenv()
+endpoint = os.getenv("AI_ENDPOINT")
+api_key = os.getenv("AI_API_KEY")
+if not endpoint or not api_key:
+    raise ValueError("Set AI_ENDPOINT and AI_API_KEY for your Foundry deployment.")
 
-# Initialize using azure_ai provider prefix
-model = init_chat_model("azure_ai:gpt-5-mini")
+model_name = os.getenv("AI_MODEL", "gpt-5-mini")
+model = init_chat_model(
+    f"azure_ai:{model_name}",
+    endpoint=endpoint,
+    credential=api_key,
+)
 
 response = model.invoke("What is LangChain?")
 ```
@@ -604,14 +601,17 @@ load_dotenv()
 def main():
     print("🔌 Provider-Agnostic Initialization with Azure AI\n")
 
-    # Set environment variables required by LangChain Azure AI
-    os.environ["AZURE_AI_ENDPOINT"] = os.getenv("AI_ENDPOINT", "")
-    os.environ["AZURE_AI_CREDENTIAL"] = os.getenv("AI_API_KEY", "")
+    endpoint = os.getenv("AI_ENDPOINT")
+    api_key = os.getenv("AI_API_KEY")
+    if not endpoint or not api_key:
+        raise ValueError("Set AI_ENDPOINT and AI_API_KEY for your Foundry deployment.")
 
     model_name = os.getenv("AI_MODEL", "gpt-5-mini")
-
-    # Initialize model using the azure_ai provider prefix
-    model = init_chat_model(f"azure_ai:{model_name}")
+    model = init_chat_model(
+        f"azure_ai:{model_name}",
+        endpoint=endpoint,
+        credential=api_key,
+    )
 
     response = model.invoke([
         HumanMessage(content="What is LangChain in one sentence?")
@@ -639,8 +639,7 @@ When you run this example with `python 02-chat-models/code/04_init_chat_model.py
 
 === init_chat_model() with Azure AI ===
 
-📝 Note: Converted endpoint from /openai/v1 to /models format
-🔗 Using endpoint: https://your-resource.openai.azure.com/models
+🔗 Using endpoint: https://your-resource.openai.azure.com/openai/v1
 🤖 Using model: gpt-5-mini
 
 ✅ Response: LangChain is a framework for developing applications powered by 
@@ -649,45 +648,34 @@ and retrieval systems.
 
 === Provider Switching Concepts ===
 
-init_chat_model() makes switching between providers simple:
+Choose one initialization for your provider:
 
-  # Azure AI (recommended for this course)
-  model = init_chat_model("azure_ai:gpt-5-mini")
+  # Foundry: use the deployment name, endpoint and key from Option 2
+  model = init_chat_model(f"azure_ai:{model_name}", endpoint=endpoint, credential=api_key)
 
-  # Standard OpenAI
+  # OpenAI: set OPENAI_API_KEY for your OpenAI account
   model = init_chat_model("openai:gpt-5-mini")
 
-  # Anthropic
-  model = init_chat_model("anthropic:claude-3-5-sonnet-20241022")
-
-  # Google
-  model = init_chat_model("google-genai:gemini-pro")
-
-💡 Same interface, different providers - just change the model string!
+  # With either model
+  response = model.invoke("What is LangChain?")
 ```
-
-> **📝 Note**: If you're using Azure AI Foundry with an `/openai/v1` endpoint, the script automatically converts it to the `/models` format required by `langchain-azure-ai`.
 
 ### How It Works
 
 **What's happening**:
 
-1. **Endpoint conversion**: If your endpoint ends with `/openai/v1`, it's automatically converted to `/models`
-2. **Environment setup**: Set `AZURE_AI_ENDPOINT` and `AZURE_AI_CREDENTIAL` from your `.env` file
-3. **Provider prefix**: Use `azure_ai:<model_name>` format to specify Azure AI provider
+1. **Endpoint**: Pass the OpenAI v1 URL from `AI_ENDPOINT` directly to the provider.
+2. **Credential**: Pass the resource key from `AI_API_KEY` to the same model.
+3. **Provider prefix**: Use `azure_ai:<deployment_name>` to select your Foundry deployment.
 4. **Unified interface**: Same `invoke()` method works regardless of provider
-5. **Easy switching**: Change providers by updating the model string
+5. **Switch to OpenAI**: Initialize a new model with the `openai:` prefix and your OpenAI account's `OPENAI_API_KEY`. The `endpoint` and `credential` arguments above belong to the Foundry initialization.
 
-**Provider String Format**:
+| Provider | Model string | Integration package |
+|----------|--------------|---------------------|
+| Microsoft Foundry | `azure_ai:<deployment_name>` | `langchain-azure-ai` |
+| OpenAI | `openai:<model_name>` | `langchain-openai` |
 
-| Provider | Format | Example |
-|----------|--------|--------|
-| Azure AI | `azure_ai:<model>` | `azure_ai:gpt-5-mini` |
-| OpenAI | `openai:<model>` | `openai:gpt-4` |
-| Anthropic | `anthropic:<model>` | `anthropic:claude-3-5-sonnet` |
-| Google | `google-genai:<model>` | `google-genai:gemini-pro` |
-
-Microsoft Foundry and GitHub models both provide built-in access to the OpenAI, Anthropic, DeepSeek, Qwen, Mistral models and more! Just change the name of the model you are using `azure_ai:claude-4-5-sonnet`
+For another compatible Foundry deployment on the same resource, set `AI_MODEL` to that deployment's name.
 
 ---
 
@@ -954,7 +942,7 @@ graph LR
 - **Multi-turn conversations**: Send entire message history with each call
 - **Streaming**: Display responses as they generate for better UX
 - **Temperature**: Controls randomness (0 = consistent, 2 = creative)
-- **Provider-agnostic**: Use `init_chat_model()` with `langchain-azure-ai` to easily switch providers
+- **Provider-agnostic**: Initialize each provider with its connection settings, then call `model.invoke()`
 - **Error handling**: Always use try-except and implement retries
 - **Token tracking**: Monitor usage and estimate costs for budgeting
 - **Cost optimization**: Choose right models, limit responses, cache results
