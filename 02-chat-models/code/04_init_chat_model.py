@@ -49,25 +49,17 @@ def azure_ai_example():
 
 
 def switching_providers_concept():
-    """Show how init_chat_model() enables easy provider switching."""
+    """Show provider-specific initialization and the shared invocation."""
     print("\n=== Provider Switching Concepts ===\n")
-
-    # This is where init_chat_model() shines - switching providers with similar code:
-    print("init_chat_model() makes switching between providers simple:\n")
-
-    print("  # Azure AI (recommended for this course)")
-    print('  model = init_chat_model("azure_ai:gpt-5-mini", endpoint=endpoint, credential=api_key)')
+    print("Choose one initialization for your provider:\n")
+    print("  # Foundry: use the deployment name, endpoint and key from Option 2")
+    print('  model = init_chat_model(f"azure_ai:{model_name}", endpoint=endpoint, credential=api_key)')
     print()
-    print("  # Standard OpenAI")
+    print("  # OpenAI: set OPENAI_API_KEY for your OpenAI account")
     print('  model = init_chat_model("openai:gpt-5-mini")')
     print()
-    print("  # Anthropic")
-    print('  model = init_chat_model("anthropic:claude-3-5-sonnet-20241022")')
-    print()
-    print("  # Google")
-    print('  model = init_chat_model("google-genai:gemini-pro")')
-    print()
-    print("💡 Same interface, different providers - just change the model string!")
+    print("  # With either model")
+    print('  response = model.invoke("What is LangChain?")')
 
 
 def main():
